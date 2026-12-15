@@ -26,6 +26,7 @@ import micro.repl.ma7moud3ly.model.EditorMode
 import micro.repl.ma7moud3ly.model.MicroFile
 import micro.repl.ma7moud3ly.model.MicroPath
 import micro.repl.ma7moud3ly.model.MicroScript
+import micro.repl.ma7moud3ly.model.RemoteFileInfo
 import micro.repl.ma7moud3ly.model.asPath
 import micro.repl.ma7moud3ly.ui.components.MyDialogState
 import org.koin.core.annotation.KoinViewModel
@@ -68,6 +69,11 @@ class ExplorerViewModel(
     val deleteDialogState = MyDialogState()
     val createDialogState = MyDialogState()
     val renameDialogState = MyDialogState()
+    val infoDialogState = MyDialogState()
+
+    /** What the board reported for [selectedFile], or null if it couldn't. */
+    var fileInfo by mutableStateOf<RemoteFileInfo?>(null)
+        private set
 
     /** The file the open dialog is about. */
     var selectedFile by mutableStateOf<MicroFile?>(null)
@@ -153,6 +159,17 @@ class ExplorerViewModel(
         createDialogState.show()
     }
 
+    /** Asks the board for size, date and CRC of [file], then shows them. */
+    fun onInfo(file: MicroFile) {
+        selectedFile = file
+        viewModelScope.launch {
+            loading = true
+            fileInfo = remoteFilesManager.info(file.fullPath)
+            loading = false
+            infoDialogState.show()
+        }
+    }
+
     fun confirmDelete() {
         val file = selectedFile ?: return
         viewModelScope.launch { remoteFilesManager.remove(file) }
@@ -177,7 +194,12 @@ class ExplorerViewModel(
         val destination = root
         viewModelScope.launch {
             loading = true
-            remoteFilesManager.writeBinary(path = destination.child(fileName).value, bytes = bytes)
+            val result = remoteFilesManager.writeBinary(
+                path = destination.child(fileName).value,
+                bytes = bytes,
+                onRetry = { _commands.trySend(ExplorerCommand.UploadRetrying(it)) }
+            )
+            _commands.trySend(ExplorerCommand.UploadDone(fileName, result))
             remoteFilesManager.listDir()
             loading = false
         }
