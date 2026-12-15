@@ -12,6 +12,7 @@ import micro.repl.ma7moud3ly.shared.resources.Res
 import micro.repl.ma7moud3ly.model.UploadResult
 import micro.repl.ma7moud3ly.model.UploadRetry
 import micro.repl.ma7moud3ly.shared.resources.explorer_refresh
+import micro.repl.ma7moud3ly.shared.resources.explorer_share_failed
 import micro.repl.ma7moud3ly.shared.resources.upload_failed
 import micro.repl.ma7moud3ly.shared.resources.upload_retry_chunk
 import micro.repl.ma7moud3ly.shared.resources.upload_retry_file
@@ -75,6 +76,10 @@ fun FilesExplorerScreen(
                     }
                     messageToast.show(retry.asErrorMessage)
                 }
+
+                is ExplorerCommand.ExportFailed -> messageToast.show(
+                    getString(Res.string.explorer_share_failed, command.name).asErrorMessage
+                )
 
                 is ExplorerCommand.UploadDone -> {
                     val message = when (val result = command.result) {
@@ -144,7 +149,7 @@ fun FilesExplorerScreen(
                 is ExplorerEvents.Rename -> viewModel.onRename(it.file)
                 is ExplorerEvents.Remove -> viewModel.onDelete(it.file)
                 is ExplorerEvents.New -> viewModel.onCreate(it.file)
-                is ExplorerEvents.Export -> Unit
+                is ExplorerEvents.Export -> viewModel.export(it.file)
             }
         }
     )

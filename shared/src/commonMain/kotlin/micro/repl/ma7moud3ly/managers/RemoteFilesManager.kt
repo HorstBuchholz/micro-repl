@@ -283,6 +283,50 @@ class RemoteFilesManager(
     }
 
     /**
+     * Reads a file of any kind, text or binary, and checks it against the size and
+     * CRC-32 the board reports. A copy that doesn't match is read again, up to
+     * [MAX_RETRIES] times.
+     *
+     * @param onRetry Told every time the file has to be read again.
+     * @return the bytes, or null if no copy matched.
+     */
+    suspend fun readBinary(
+        path: String,
+        onRetry: (UploadRetry) -> Unit = {}
+    ): ByteArray? = writeMutex.withLock {
+        withContext(dispatchers.io) {
+            var reason = "unknown"
+            for (attempt in 0..MAX_RETRIES) {
+                if (attempt > 0) {
+                    AppLog.w(TAG, "readBinary: $path again ($attempt/$MAX_RETRIES): $reason")
+                    onRetry(UploadRetry.File(attempt, reason))
+                }
+                val info = fileInfo(path, VERIFY_TIMEOUT)
+                if (info == null) {
+                    reason = "the board did not report the file"
+                    continue
+                }
+                val text = silently(CommandsManager.readBinary(path), VERIFY_TIMEOUT)
+                val bytes = text?.let {
+                    try {
+                        Base64.decode(it.filterNot(Char::isWhitespace))
+                    } catch (e: IllegalArgumentException) {
+                        null
+                    }
+                }
+                reason = when {
+                    bytes == null -> "the board sent no readable copy"
+                    bytes.size.toLong() != info.size -> "size ${bytes.size} instead of ${info.size}"
+                    info.crc != null && Crc32.of(bytes) != info.crc -> "CRC mismatch"
+                    else -> return@withContext bytes
+                }
+            }
+            AppLog.e(TAG, "readBinary: $path failed: $reason")
+            null
+        }
+    }
+
+    /**
      * Size, CRC-32 and time of the last change of the file at [path], worked out on
      * the board, or null if it couldn't.
      */

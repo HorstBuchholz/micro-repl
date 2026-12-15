@@ -28,6 +28,7 @@ import micro.repl.ma7moud3ly.model.MicroPath
 import micro.repl.ma7moud3ly.model.MicroScript
 import micro.repl.ma7moud3ly.model.RemoteFileInfo
 import micro.repl.ma7moud3ly.model.asPath
+import micro.repl.ma7moud3ly.platform.FileExporter
 import micro.repl.ma7moud3ly.ui.components.MyDialogState
 import org.koin.core.annotation.KoinViewModel
 
@@ -37,6 +38,7 @@ class ExplorerViewModel(
     private val remoteFilesManager: RemoteFilesManager,
     private val terminalManager: TerminalManager,
     private val scriptManager: ScriptManager,
+    private val fileExporter: FileExporter,
     boardManager: BoardManager
 ) : ViewModel() {
 
@@ -135,6 +137,23 @@ class ExplorerViewModel(
             scriptManager.open(script)
             _commands.trySend(ExplorerCommand.OpenEditor)
             loading = false
+        }
+    }
+
+    /**
+     * Reads [file] from the board, checked like an upload, and hands it to the
+     * platform: share sheet, save dialog or download.
+     */
+    fun export(file: MicroFile) {
+        viewModelScope.launch {
+            loading = true
+            val bytes = remoteFilesManager.readBinary(
+                path = file.fullPath,
+                onRetry = { _commands.trySend(ExplorerCommand.UploadRetrying(it)) }
+            )
+            loading = false
+            val done = bytes != null && fileExporter.export(file.name, bytes)
+            if (!done) _commands.trySend(ExplorerCommand.ExportFailed(file.name))
         }
     }
 

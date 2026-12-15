@@ -208,6 +208,25 @@ object CommandsManager {
     }
 
     /**
+     * Generates a MicroPython command that prints a file as base64, one line per
+     * 768 bytes, so binary files such as `.mpy` survive the text-only REPL.
+     *
+     * @param path The path of the file to read.
+     * @return The MicroPython command string.
+     */
+    fun readBinary(path: String): String {
+        return """
+        import binascii as a
+        with open(${path.py}, 'rb') as f:
+            while True:
+                b = f.read(768)
+                if not b:
+                    break
+                print(a.b2a_base64(b).decode().strip())
+    """.trimIndent()
+    }
+
+    /**
      * Generates a MicroPython command to remove a file, if it is there.
      *
      * @param path The path of the file.

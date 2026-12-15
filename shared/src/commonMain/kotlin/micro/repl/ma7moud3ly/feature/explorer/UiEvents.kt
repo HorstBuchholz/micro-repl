@@ -28,6 +28,9 @@ sealed interface ExplorerCommand {
     /** An import had to send a chunk or the whole file again. */
     data class UploadRetrying(val retry: UploadRetry) : ExplorerCommand
 
+    /** [name] could not be read from the board, or not handed over. */
+    data class ExportFailed(val name: String) : ExplorerCommand
+
     /** An import of [name] ended with [result]. */
     data class UploadDone(val name: String, val result: UploadResult) : ExplorerCommand
 }
